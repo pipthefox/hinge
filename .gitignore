@@ -1,0 +1,8 @@
+# lode scratch space (session dumps): never committed (lode/practices.md "Mandatory Structure")
+lode/tmp/
+
+/hinge
+/dist/
+*.test
+*.out
+*.jsonl

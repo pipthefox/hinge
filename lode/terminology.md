@@ -1,0 +1,25 @@
+# hinge: terminology
+
+- **change** - one GitLab merge request or GitHub pull request, at one head commit.
+- **facts** - what hinge computed or fetched about a change. Never what the author claims.
+- **kind** - the class of a file by path (docs, tests, code, config, manifests, infra, ci, ...). The heaviest kind in a change sets its base score.
+- **inert kind** - a kind that cannot change what runs (plain docs). Door and blast rules skip inert files.
+- **guidance** - files that steer agents (agent instructions, skills, architecture maps). Not inert.
+- **door** - a one-way-door rule: a match means the change cannot be undone by reverting the commit. Sets a tier floor.
+- **two-way door** - a change a revert fully undoes.
+- **blast radius class** - paths whose breakage reaches far (auth, network, storage, the gate itself). Adds weight; may set a floor.
+- **proof** - evidence hinge can read: CI on the head commit, tests changed with code, a plan, a trusted review, a human approval.
+- **floor** - a minimum tier. Only raised, never lowered, by anything else.
+- **score** - the sum of weights minus proof credits, for the two-way part of the judgement.
+- **risk tier** - T0-T3 for the change itself, whoever wrote it.
+- **tier** - the tier that governs: the risk tier, raised to T2 when it is above the author's ceiling.
+- **T0** - the gate may merge now. **T1** - the gate may merge after an objection window. **T2** - a human approves. **T3** - a human reviews the plan, rehearses rollback and merges.
+- **identity** - a named set of forge accounts with a kind (human, agent, bot) and a ceiling.
+- **ceiling** - the highest risk tier the gate merges for an identity without a human. `propose` means never.
+- **propose-only** - an identity with ceiling `propose`: it may open changes; a human decides every one.
+- **guardrail level** - how much the repo itself checks (format, lint, types, architecture, tests), read from the checks that ran green on the head commit.
+- **checklist** - the missing proof, one item per line, each with who can fix it (agent, human, repo), a command to run when there is one, and the tier it would buy.
+- **reachable tier** - the risk tier once every agent item on the checklist is done.
+- **kill switch** - `mode: humans_only`: the gate merges nothing by itself.
+- **shadow mode** - hinge posts its verdict and merges nothing, so its calls can be compared with human ones.
+- **back-test** - running the evaluator over changes that already merged, and comparing with what happened.

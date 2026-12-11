@@ -1,0 +1,214 @@
+# hinge starter policy. Copy it, then change the path lists and identities to
+# fit your repositories. Every name below is made up.
+#
+# How a tier is reached:
+#   score = heaviest kind + heaviest blast class + size + modules + contract
+#           + dependency + guidance (+/- track record) - proof credits
+#   score <= t0_max_score -> T0, <= t1_max_score -> T1, otherwise T2
+#   then floors apply (doors, blast floors, missing proof): they only raise.
+version: 1
+mode: enforce            # humans_only = kill switch
+
+tiers:
+  t0_max_score: 10
+  t1_max_score: 30
+  t1_delay: 4h
+
+default_kind: code       # a path no rule knows is treated as code
+kinds:                   # first match wins
+  - name: guidance       # files that steer agents are not plain docs
+    weight: 12
+    paths: ["AGENTS.md", "CLAUDE.md", "**/SKILL.md", ".agents/**", "skills/**"]
+  - name: docs
+    weight: 0
+    ignore_size: true
+    inert: true            # door and blast rules skip plain docs
+    paths: ["*.md", "docs/**", "lode/**", "runbooks/**", "handoffs/**", "LICENSE", "CHANGELOG*"]
+  - name: tests
+    weight: 5
+    test: true
+    paths: ["*_test.go", "**/tests/**", "**/test/**", "*.test.*", "*_test.py", "test_*.py", "**/testdata/**"]
+  - name: ci
+    weight: 35
+    paths: [".github/**", ".gitlab-ci.yml", ".gitlab/**", "ci/**", "Makefile"]
+  - name: dependencies
+    weight: 15
+    ignore_size: true
+    paths: ["go.mod", "go.sum", "package.json", "package-lock.json", "pnpm-lock.yaml", "requirements*.txt", "poetry.lock", "Cargo.toml", "Cargo.lock"]
+  - name: infra
+    weight: 35
+    needs_plan: true
+    paths: ["*.tf", "*.tfvars", "*.hcl"]
+  - name: manifests
+    weight: 25
+    paths: ["deploy/**", "k8s/**", "charts/**", "helm/**", "*.yaml", "*.yml"]
+  - name: config
+    weight: 20
+    paths: ["*.json", "*.toml", "*.ini", "*.conf", "*.env.example"]
+  - name: code
+    weight: 15
+    code: true
+    paths: []
+
+doors:
+  - id: schema-migration
+    class: schema
+    floor: T3
+    paths: ["**/migrations/**", "**/migrate/**", "*.sql"]
+    why: A migration that has run cannot be un-run by reverting the commit.
+    proof: a tested down-migration or restore, and a backup taken after the last write.
+  - id: destructive-sql
+    class: data
+    floor: T3
+    content: ['(?i)\b(drop\s+(table|column|database|schema)|truncate\s+table|delete\s+from)\b']
+    content_paths: ["*.sql", "*.go", "*.py", "*.ts", "*.rb", "*.sh"]
+    why: Deleted rows and dropped columns do not come back with a revert.
+    proof: a restore test from a backup that includes the data.
+  - id: backup-retention
+    class: backup
+    floor: T3
+    paths: ["**/backup/**", "**/backups/**", "**/*backup*", "**/*retention*", "**/*snapshot*"]
+    why: A wrong backup or retention change is found when a restore is needed, which is too late.
+    proof: the next backup ran, and a restore from it was tested.
+  - id: secrets
+    class: secret
+    floor: T2
+    paths: ["**/secrets/**", "**/*secret*", "**/*credential*", "**/*.pem", "**/*.key", "**/*token*"]
+    why: A rotated or revoked credential cannot be un-rotated; a leaked one cannot be un-leaked.
+    proof: the old credential still works until consumers moved, and no value is in the diff.
+  - id: infra-destroy
+    class: infra-destroy
+    floor: T2
+    plan: {destroy: true, replace: true}
+    content: ['prevent_destroy\s*=\s*false', 'force_destroy\s*=\s*true', '^\s*removed\s*\{']
+    content_paths: ["*.tf"]
+    why: A destroyed or replaced resource loses its state and data; applying the old code makes a new, empty one.
+    proof: every destroyed or replaced address in the plan is expected, and its data is disposable or backed up.
+  - id: release
+    class: release
+    floor: T2
+    paths: ["VERSION", "**/release.yml", "**/release.yaml", ".goreleaser.*"]
+    why: A published release or tag is pulled by others and cannot be recalled.
+    proof: the version, changelog and artifacts are what you mean to publish.
+  - id: data-delete
+    class: data
+    floor: T2
+    deleted_paths: ["data/**", "**/fixtures/prod/**"]
+    content: ['(?i)\brm\s+-rf?\s+/', '(?i)kubectl\s+delete\s+(pvc|pv|namespace|ns)\b', '(?i)\bmkfs\b', '(?i)git\s+push\s+.*--force']
+    content_paths: ["*.sh", "*.py", "Makefile", "*.yml", "*.yaml"]
+    why: The change deletes data or adds a command that does.
+    proof: what is deleted, that a copy exists, and how to restore it.
+
+blast:
+  - name: gate
+    weight: 40
+    floor: T2
+    paths: [".hinge.yaml", ".hinge/**", "CODEOWNERS", ".github/CODEOWNERS", ".gitlab/CODEOWNERS"]
+  - name: auth
+    weight: 30
+    floor: T2
+    paths: ["**/auth/**", "**/rbac/**", "**/iam/**", "**/*policy*.hcl", "**/sso/**"]
+  - name: network
+    weight: 20
+    paths: ["**/network/**", "**/ingress/**", "**/dns/**", "**/firewall/**"]
+  - name: storage
+    weight: 20
+    paths: ["**/storage/**", "**/volumes/**", "**/database/**", "**/db/**"]
+  - name: production
+    weight: 10
+    paths: ["**/prod/**", "**/production/**"]
+
+modules:
+  roots: ["services/*", "internal/*", "pkg/*", "apps/*"]
+  cross_weight: 4
+  max_weight: 12
+  contracts: ["api/**", "**/*.proto", "**/openapi*.y*ml", "pkg/**"]
+  contract_weight: 10
+
+size:
+  - {over_lines: 300, weight: 5}
+  - {over_lines: 1000, weight: 15}
+  - {over_files: 40, weight: 15}
+
+dependencies:
+  paths: ["go.mod", "package.json", "requirements*.txt", "Cargo.toml", "pyproject.toml"]
+  weight: 8
+  guardrails: []           # for example [advisories, licence] once the repo runs them
+
+proof:
+  ci:
+    required: true
+    self_modify_paths: [".github/workflows/**", ".gitlab-ci.yml", ".gitlab/ci/**"]
+    required_checks: []
+  tests_touched: {credit: 6}
+  plan:
+    credit: 8
+    comment_authors: ["plan-bot"]
+  review:
+    credit: 5
+    trusted_authors: ["review-bot"]
+
+guardrails:
+  categories:
+    format: ['(?i)\b(fmt|format|prettier|gofmt|black)\b']
+    lint: ['(?i)\b(lint|vet|ruff|eslint|shellcheck)\b']
+    types: ['(?i)\b(types?|typecheck|mypy|tsc|vet)\b']
+    architecture: ['(?i)\b(arch|depguard|import-linter|boundaries)\b']
+    dead_code: ['(?i)\b(deadcode|unused|knip|vulture)\b']
+    unit_tests: ['(?i)\btests?\b']
+    integration_tests: ['(?i)\b(integration|e2e)\b']
+    secrets: ['(?i)\b(gitleaks|secret[- ]scan)\b']
+    advisories: ['(?i)\b(govulncheck|audit|advisor(y|ies)|trivy)\b']
+    licence: ['(?i)\blicen[cs]es?\b']
+  levels:                  # weakest first
+    - {name: basic, need: [unit_tests]}
+    - {name: solid, need: [unit_tests, lint, secrets]}
+    - {name: strict, need: [unit_tests, lint, secrets, format, types, architecture]}
+  commands:                # what the author can run before asking again
+    format: "make fmt"
+    lint: "make lint"
+    unit_tests: "make test"
+
+guidance:
+  weight: 4
+  confirm_trailer: "Guidance-Unchanged"
+  rules:
+    - {name: "code and its docs", area: ["internal/**", "cmd/**", "services/**"], docs: ["*.md", "docs/**", "lode/**"]}
+
+track_record:
+  min_merged: 20
+  good_max_revert_rate: 0.02
+  good_credit: 3
+  bad_min_revert_rate: 0.10
+  bad_weight: 10
+
+default_ceiling: propose   # an account the policy does not know never self-merges
+identities:
+  - name: maintainers
+    kind: human
+    approver: true
+    ceiling: T2
+    users: ["alice", "bob"]
+  - name: agent-frontier
+    kind: agent
+    model_class: frontier
+    ceiling: T1
+    ceilings: {infra: propose}
+    needs_guardrails: basic
+    users: ["agent-frontier"]
+  - name: agent-mid
+    kind: agent
+    model_class: mid
+    ceiling: T0
+    ceilings: {infra: propose, manifests: propose, ci: propose}
+    needs_guardrails: solid
+    users: ["agent-mid"]
+  - name: agent-small
+    kind: agent
+    model_class: small or old
+    ceiling: propose
+    users: ["agent-small"]
+  - name: dependency-bot
+    kind: bot
+    ceiling: T0
+    users: ["dependency-bot"]
