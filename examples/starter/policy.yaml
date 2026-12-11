@@ -3,7 +3,7 @@
 #
 # How a tier is reached:
 #   score = heaviest kind + heaviest blast class + size + modules + contract
-#           + dependency + guidance (+/- track record) - proof credits
+#           + novelty + dependency + guidance (+/- track record) - proof credits
 #   score <= t0_max_score -> T0, <= t1_max_score -> T1, otherwise T2
 #   then floors apply (doors, blast floors, missing proof): they only raise.
 version: 1
@@ -124,6 +124,11 @@ modules:
   max_weight: 12
   contracts: ["api/**", "**/*.proto", "**/openapi*.y*ml", "pkg/**"]
   contract_weight: 10
+
+novelty:                   # a new component: several new files under one root
+  roots: ["services/*", "internal/*", "pkg/*", "apps/*", "deploy/*", "charts/*"]
+  min_added_files: 2
+  weight: 6
 
 size:
   - {over_lines: 300, weight: 5}

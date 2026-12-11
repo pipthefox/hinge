@@ -93,6 +93,7 @@ type Policy struct {
 	Doors          []Door       `yaml:"doors"`
 	Blast          []Blast      `yaml:"blast"`
 	Modules        Modules      `yaml:"modules"`
+	Novelty        Novelty      `yaml:"novelty"`
 	Size           []SizeStep   `yaml:"size"`
 	Dependencies   Dependencies `yaml:"dependencies"`
 	Proof          Proof        `yaml:"proof"`
@@ -185,6 +186,15 @@ type Modules struct {
 	MaxWeight      int      `yaml:"max_weight"`
 	Contracts      []string `yaml:"contracts"`
 	ContractWeight int      `yaml:"contract_weight"`
+}
+
+// Novelty adds weight when a change brings a new component: several new
+// files under one root. New things break in ways a diff of old things
+// does not, and nothing in the repo has run them yet.
+type Novelty struct {
+	Roots         []string `yaml:"roots"` // component = matched prefix, as in modules.roots
+	MinAddedFiles int      `yaml:"min_added_files"`
+	Weight        int      `yaml:"weight"`
 }
 
 // SizeStep adds weight once a change is larger than a threshold.
@@ -407,6 +417,9 @@ func (p *Policy) validate() error {
 		if s.Weight < 0 || (s.OverLines == 0 && s.OverFiles == 0) {
 			bad("size: each step needs over_lines or over_files and weight >= 0")
 		}
+	}
+	if p.Novelty.Weight < 0 || p.Novelty.MinAddedFiles < 0 || (p.Novelty.Weight > 0 && len(p.Novelty.Roots) == 0) {
+		bad("novelty: needs roots, and weight and min_added_files >= 0")
 	}
 	if p.Modules.CrossWeight < 0 || p.Modules.ContractWeight < 0 || p.Dependencies.Weight < 0 || p.Guidance.Weight < 0 {
 		bad("weights must be >= 0")

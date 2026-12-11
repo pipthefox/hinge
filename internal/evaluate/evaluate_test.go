@@ -315,6 +315,11 @@ func TestWeights(t *testing.T) {
 	if d := Evaluate(p, c); d.Score != base+15 {
 		t.Errorf("size: score %d", d.Score)
 	}
+	c = change("alice", "internal/a/a.go", "internal/a/a_test.go", "docs/a.md", "internal/a/b.go")
+	c.Files[0].Status, c.Files[3].Status = "added", "added"
+	if d := Evaluate(p, c); !hasReason(d, "novelty") || d.Score != base+6 {
+		t.Errorf("novelty: score %d reasons %+v", d.Score, d.Reasons)
+	}
 	c = change("alice", "internal/a/a.go", "internal/a/a_test.go", "docs/a.md")
 	c.Record = &facts.Record{Merged: 50, Reverted: 10}
 	if d := Evaluate(p, c); d.Score != base+10 {
@@ -345,6 +350,11 @@ func TestMonotonic(t *testing.T) {
 			continue // an empty change is "incomplete" (T2); any real file makes it readable
 		}
 		c := change("agent-frontier", paths...)
+		for j := range c.Files {
+			if rng.Intn(3) == 0 {
+				c.Files[j].Status = "added"
+			}
+		}
 		if rng.Intn(3) == 0 {
 			c.Plan = &facts.Plan{Add: 1, Destroy: rng.Intn(2)}
 		}
@@ -352,6 +362,7 @@ func TestMonotonic(t *testing.T) {
 		extra := pool[rng.Intn(len(pool))]
 		if !proofy(extra) && !strings.Contains(strings.Join(paths, " "), extra) {
 			c2 := change("agent-frontier", append(append([]string{}, paths...), extra)...)
+			copy(c2.Files, c.Files)
 			c2.Plan = c.Plan
 			if after := Evaluate(p, c2).RiskTier; after < before {
 				t.Fatalf("adding %s to %v lowered the tier from %s to %s", extra, paths, before, after)
