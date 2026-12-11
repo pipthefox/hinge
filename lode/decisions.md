@@ -23,6 +23,8 @@
 | D17 | **Back-test, then shadow, then enforce** | A gate people have not seen agree with them will be bypassed or resented |
 | D18 | Dependencies: standard library, `gopkg.in/yaml.v3`, OpenTelemetry (off unless `OTEL_*` is set) | Same shape as the maintainer's other tools |
 | D19 | Glob matching is a small local function (`*`, `?`, `**`; a pattern without a slash matches the base name anywhere) | Avoids a dependency; behaviour is in `TestMatch` |
+| D20 | **Novelty is counted from new files in the change** (`novelty`) | A first back-test over about 970 merged changes in one environment showed where a low tier was wrong most often: brand-new components, which needed a fix within hours far more than edits to existing ones. Counting new files under a component root needs no history and is monotonic |
+| D21 | **The back-test links a fix only when the fix word and the reference share a line, or the title says fix** | The first run linked changelogs and "step 2 of !N" notes as fixes. Loose links make every tier look bad and hide the real misses |
 
 ## Open questions for the maintainer
 

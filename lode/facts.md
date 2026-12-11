@@ -36,6 +36,9 @@ end of this page.
 - **Module boundaries**: the number of distinct modules (prefixes under
   `modules.roots`) touched, and whether a public contract path is touched.
   Staying inside one module adds nothing; each further module adds weight.
+- **Novelty**: a component root with at least `novelty.min_added_files` new
+  non-inert files in this change. It needs no history, and it is monotonic:
+  adding files never removes it.
 - **Dependency change**: lines added to a dependency manifest.
 - **Guidance co-change**: for each `guidance.rules` entry, whether its area
   was touched without any of its docs.
@@ -85,6 +88,7 @@ claim.
 - Content rules see added lines only, in files the forge returned a patch
   for. A destructive command in a binary, a generated file or a very large
   diff is not seen; `no_patch` files are marked.
-- "First change to this path" (novelty from history) is not computed yet.
+- Novelty is counted from new files in the change. "First change to this
+  path in N months" (novelty from history) is not computed yet.
 - Licence and advisory checks are read as guardrail categories from CI check
   names; hinge does not scan dependencies itself.

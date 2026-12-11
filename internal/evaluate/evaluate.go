@@ -210,6 +210,28 @@ func assess(p *policy.Policy, c *facts.Change, as assume) *analysis {
 		a.add("contract", p.Modules.ContractWeight, "changes a public contract ("+contract+")")
 	}
 
+	// Novelty: several new files under one component root.
+	if p.Novelty.Weight > 0 {
+		added := map[string]int{}
+		for _, f := range live {
+			if f.Status == "added" {
+				if m := policy.ModuleOf(p.Novelty.Roots, f.Path); m != "" {
+					added[m]++
+				}
+			}
+		}
+		var fresh []string
+		for m, n := range added {
+			if n >= max(1, p.Novelty.MinAddedFiles) {
+				fresh = append(fresh, m)
+			}
+		}
+		if len(fresh) > 0 {
+			sort.Strings(fresh)
+			a.add("novelty", p.Novelty.Weight, "new component or several new files in: "+strings.Join(head(fresh, 3), ", "))
+		}
+	}
+
 	// Size.
 	sw, sdesc := 0, ""
 	for _, s := range p.Size {

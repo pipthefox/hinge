@@ -23,7 +23,7 @@ For each change, later changes merged within `--window` (7 days) are linked:
 | Kind | Rule | Strength |
 |---|---|---|
 | `revert` | title starts with "Revert" and names the change by number or title | strong |
-| `fix_ref` | text names the change by number and talks about a fix, a regression or a follow-up | strong |
+| `fix_ref` | names the change by number, with a fix word (fix, broke, regression, revert, crash, rollback, caused by) on the same line or in its title, and touches a non-inert file | strong |
 | `fix_same_files` | title starts with fix, hotfix, revert or rollback, and it shares a non-inert file. Only the most recent earlier change is linked | weak |
 
 These are heuristics. They miss a fix that names nothing and shares nothing,

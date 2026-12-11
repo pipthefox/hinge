@@ -59,7 +59,11 @@ type BacktestRow struct {
 }
 
 var reFixTitle = regexp.MustCompile(`(?i)^\W*(fix|hotfix|revert|rollback|roll back)\b`)
-var reFixWords = regexp.MustCompile(`(?i)\b(fix(es|ed)?|broke|broken|regression|follow-?up|hotfix|revert(s|ed)?|roll(ed)? ?back)\b`)
+
+// fixWords are the words that say a change repairs something.
+const fixWords = `(?:fix\w*|broke\w*|regress\w*|revert\w*|crash\w*|hotfix\w*|roll(?:ed|s)? ?back|caused by|introduced (?:in|by))`
+
+var reFixWords = regexp.MustCompile(`(?i)\b` + fixWords)
 var reRevertTitle = regexp.MustCompile(`(?i)^\W*revert\b`)
 
 func runBacktest(ctx context.Context, args []string, env Env) error {
@@ -196,12 +200,17 @@ func linkFollowUps(rows []BacktestRow, forgeName string, window time.Duration, p
 			if b.MergedAt.Sub(a.MergedAt) > window {
 				break
 			}
-			names := regexp.MustCompile(regexp.QuoteMeta(sigil) + fmt.Sprintf(`%d\b`, a.Number)).MatchString(b.text)
+			ref := regexp.QuoteMeta(sigil) + fmt.Sprintf(`%d\b`, a.Number)
+			names := regexp.MustCompile(ref).MatchString(b.text)
+			// "fix" and the reference on one line, or a fix-worded title: a
+			// changelog or a "step 2 of !N" note names a change without fixing it.
+			near := names && (reFixWords.MatchString(b.Title) ||
+				regexp.MustCompile(`(?i)\b`+fixWords+`[^\n]{0,80}`+ref+`|`+ref+`[^\n]{0,80}\b`+fixWords).MatchString(b.text))
 			fu := FollowUp{Number: b.Number, Title: b.Title, URL: b.URL}
 			switch {
 			case reRevertTitle.MatchString(b.Title) && (names || (len(a.Title) > 8 && containsFold(b.Title, a.Title))):
 				fu.Kind = "revert"
-			case names && reFixWords.MatchString(b.text):
+			case near && len(b.paths) > 0: // a docs-only change is not a fix
 				fu.Kind = "fix_ref"
 			case fixTitle && weak < 0 && shares(a.paths, b.paths):
 				weak = i // only the most recent earlier change sharing a file

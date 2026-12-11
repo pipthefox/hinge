@@ -9,7 +9,7 @@ every decision records that hash. Start from
 
 ```mermaid
 flowchart TD
-  F[facts] --> S[score = heaviest kind + heaviest blast + size + modules + contract + dependency + guidance, plus or minus track record, minus proof credits]
+  F[facts] --> S[score = heaviest kind + heaviest blast + size + modules + contract + novelty + dependency + guidance, plus or minus track record, minus proof credits]
   S --> B{score}
   B -->|up to t0_max_score| T0
   B -->|up to t1_max_score| T1
@@ -42,6 +42,7 @@ Two layers, on purpose ([decisions.md](decisions.md) D1):
 | `doors[]` | `id`, `class`, `floor` (T2 or T3), any of `paths`, `deleted_paths`, `content` (+ `content_paths`), `plan: {destroy, replace}`; `why` and `proof` are shown to the human |
 | `blast[]` | `name`, `weight`, optional `floor`, `paths` |
 | `modules` | `roots` (module = matched prefix), `cross_weight` per extra module, `max_weight`, `contracts`, `contract_weight` |
+| `novelty` | `roots`, `min_added_files`, `weight`: several new files under one component root |
 | `size[]` | steps: `over_lines` or `over_files`, `weight`; the heaviest step passed counts |
 | `dependencies` | manifest `paths`, `weight`, and `guardrails` categories that must be green when a manifest changes (else floor T2) |
 | `proof.ci` | `required`, `required_checks`, `self_modify_paths` (CI definitions) |
